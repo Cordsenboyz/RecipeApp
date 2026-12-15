@@ -15,11 +15,30 @@ public record RecipeDetail(int Id, string Title, string? Description, int Servin
 public class RecipesController(AppDbContext db) : ControllerBase
 {
     [HttpGet]
-    public async Task<List<RecipeSummary>> GetAll() =>
-        await db.Recipes
+    public async Task<ActionResult<List<RecipeSummary>>> GetAll(
+        [FromQuery] string? search, [FromQuery] int? maxMinutes, CancellationToken cancellationToken)
+    {
+        if (maxMinutes is <= 0)
+            return BadRequest("maxMinutes must be greater than zero.");
+
+        var query = db.Recipes.AsNoTracking();
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var escaped = search.Trim().Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_");
+            var pattern = $"%{escaped}%";
+            query = query.Where(r => EF.Functions.ILike(r.Title, pattern, "\\"));
+        }
+
+        if (maxMinutes.HasValue)
+            query = query.Where(r => r.Minutes <= maxMinutes.Value);
+
+        var recipes = await query
             .OrderBy(r => r.Title)
             .Select(r => new RecipeSummary(r.Id, r.Title, r.Description, r.Servings, r.Minutes))
-            .ToListAsync();
+            .ToListAsync(cancellationToken);
+
+        return Ok(recipes);
+    }
 
     [HttpGet("{id:int}")]
     public async Task<ActionResult<RecipeDetail>> GetById(int id)
