@@ -22,10 +22,9 @@ afterEach(() => {
 
 describe('Recipe search', () => {
   it('sends filters on submit and removes them when cleared', async () => {
-    const fetchMock = vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => [{ id: 1, title: 'Tomato pasta', description: null, servings: 2, minutes: 20 }],
-    })
+    const fetchMock = vi.fn<typeof fetch>(async () =>
+      Response.json([{ id: 1, title: 'Tomato pasta', description: null, servings: 2, minutes: 20 }]),
+    )
     vi.stubGlobal('fetch', fetchMock)
     const wrapper = await mountRecipeList()
     expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/recipes')
@@ -45,7 +44,7 @@ describe('Recipe search', () => {
   })
 
   it('shows an error when loading fails', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('Network error')))
+    vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockRejectedValue(new Error('Network error')))
     const wrapper = await mountRecipeList()
     expect(wrapper.get('[role="alert"]').text()).toContain('Could not load recipes')
     wrapper.unmount()
